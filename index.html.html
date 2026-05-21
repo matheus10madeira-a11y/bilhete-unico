@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bilhete Único</title>
+  <meta name="description" content="Controle de saldo do Bilhete Único Estudante" />
+  <meta name="theme-color" content="#185FA5" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Bilhete Único" />
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+    body { background: #f2f2f7; color: #111; }
+    .app { max-width: 430px; margin: 0 auto; padding: 1.25rem 1rem 6rem; }
+    input[type="number"], input[type="date"] {
+      width: 100%; padding: 10px 12px; border: 1px solid #ddd;
+      border-radius: 10px; margin-top: 4px; margin-bottom: 14px;
+      font-size: 16px; background: #fff; color: #111; -webkit-appearance: none;
+    }
+    button { font-family: inherit; cursor: pointer; }
+    .flash { border-radius: 10px; padding: 10px 14px; font-size: 14px; margin-bottom: 12px; }
+    .flash.ok { background: #EAF3DE; color: #27500A; border: 1px solid #639922; }
+    .flash.err { background: #FCEBEB; color: #791F1F; border: 1px solid #E24B4A; }
+    .warn { background: #FCEBEB; border: 1px solid #E24B4A; border-radius: 10px; padding: 10px 14px; font-size: 14px; margin-bottom: 12px; color: #791F1F; font-weight: 500; }
+    .saldo-card { border-radius: 16px; padding: 1.5rem; text-align: center; margin-bottom: 16px; border: 1px solid #ddd; transition: background 0.4s, border-color 0.4s; }
+    .metrics { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin-bottom: 14px; }
+    .metric { background: #fff; border-radius: 12px; padding: 0.75rem; text-align: center; }
+    .metric .ml { font-size: 11px; color: #888; margin-bottom: 2px; }
+    .metric .mv { font-size: 16px; font-weight: 600; }
+    .card { background: #fff; border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 14px; }
+    .uso-grid { display: flex; gap: 10px; }
+    .uso-btn { flex: 1; padding: 14px 8px; border-radius: 12px; border: 1px solid #eee; background: #f5f5f5; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+    .uso-btn:active { transform: scale(0.97); }
+    .uso-btn .uname { font-size: 14px; font-weight: 600; }
+    .uso-btn .uprice { font-size: 13px; color: #666; }
+    .btn-confirm { width: 100%; padding: 13px; border-radius: 12px; border: none; background: #185FA5; color: #fff; font-size: 16px; font-weight: 600; }
+    .btn-confirm:active { background: #134d87; }
+    .hist-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
+    .hist-icon { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-right: 10px; font-size: 16px; flex-shrink: 0; }
+    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #eee; display: flex; justify-content: space-around; padding: 8px 0 env(safe-area-inset-bottom); z-index: 100; }
+    .nav-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: none; padding: 4px 12px; font-size: 10px; color: #999; }
+    .nav-btn.active { color: #185FA5; font-weight: 600; }
+    .nav-btn .ni { font-size: 24px; }
+    .recharge-btns { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+    .recharge-btns a { font-size: 13px; font-weight: 500; border-radius: 8px; padding: 6px 14px; text-decoration: none; background: rgba(255,255,255,0.5); }
+    .bar-chart { display: flex; align-items: flex-end; gap: 8px; height: 160px; }
+    .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .bar-val { font-size: 9px; color: #888; }
+    .bar-fill { width: 100%; background: #185FA5; border-radius: 4px 4px 0 0; min-height: 4px; }
+    .bar-label { font-size: 9px; color: #888; text-align: center; }
+    label { font-size: 13px; color: #666; font-weight: 500; }
+    .section-title { font-size: 16px; font-weight: 600; margin-bottom: 14px; }
+    .empty { font-size: 14px; color: #999; text-align: center; padding: 2.5rem 0; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <h2 style="font-size:20px;font-weight:700;margin-bottom:2px">Bilhete Único</h2>
+  <p style="font-size:13px;color:#888;margin-bottom:16px">Estudante — tarifa reduzida</p>
+
+  <div id="flash" class="hidden"></div>
+  <div id="warn" class="hidden warn">⚠ Saldo abaixo de R$ 7,00 — hora de recarregar!</div>
+
+  <div class="saldo-card" id="saldoCard">
+    <p id="saldoStatus" style="font-size:13px;margin-bottom:4px;font-weight:600"></p>
+    <p id="saldoVal" style="font-size:42px;font-weight:700;margin-bottom:4px"></p>
+    <p id="saldoViagens" style="font-size:12px;margin-bottom:0"></p>
+    <div class="recharge-btns" id="recBtns">
+      <a id="linkAndroid" href="https://play.google.com/store/apps/details?id=br.com.dnedigital">🤖 Android</a>
+      <a id="linkiOS" href="https://apps.apple.com/us/app/dne-digital/id6445995720">🍎 iPhone</a>
+    </div>
+  </div>
+
+  <div class="metrics">
+    <div class="metric"><div class="ml">Total recarregado</div><div class="mv" id="mRec">R$ 0,00</div></div>
+    <div class="metric"><div class="ml">Total gasto</div><div class="mv" id="mGasto">R$ 0,00</div></div>
+    <div class="metric"><div class="ml">Viagens este mês</div><div class="mv" id="mViagens">0</div></div>
+  </div>
+
+  <div id="page-home">
+    <div class="card">
+      <p style="font-size:13px;font-weight:600;margin-bottom:10px;color:#666">Usar agora</p>
+      <div class="uso-grid">
+        <button class="uso-btn" onclick="usar('o')">
+          <span style="font-size:28px">🚌</span>
+          <span class="uname">Ônibus</span>
+          <span class="uprice" id="p1"></span>
+        </button>
+        <button class="uso-btn" onclick="usar('m')">
+          <span style="font-size:28px">🚇</span>
+          <span class="uname">Metrô / CPTM</span>
+          <span class="uprice" id="p2"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="page-usar" class="hidden">
+    <div class="card">
+      <p class="section-title">Registrar uso</p>
+      <label>Data da viagem</label>
+      <input type="date" id="dataUso" />
+      <div class="uso-grid">
+        <button class="uso-btn" onclick="usar('o')" style="padding:18px 8px">
+          <span style="font-size:32px">🚌</span>
+          <span class="uname">Ônibus</span>
+          <span class="uprice" id="p3"></span>
+        </button>
+        <button class="uso-btn" onclick="usar('m')" style="padding:18px 8px">
+          <span style="font-size:32px">🚇</span>
+          <span class="uname">Metrô / CPTM</span>
+          <span class="uprice" id="p4"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="page-recarga" class="hidden">
+    <div class="card">
+      <p class="section-title">Nova recarga</p>
+      <label>Valor (R$)</label>
+      <input type="number" id="recVal" placeholder="0,00" inputmode="decimal" />
+      <label>Data da recarga</label>
+      <input type="date" id="recData" />
+      <button class="btn-confirm" onclick="recarregar()">Confirmar recarga</button>
+    </div>
+  </div>
+
+  <div id="page-historico" class="hidden">
+    <div class="card">
+      <p class="section-title">Histórico</p>
+      <div id="histList"><p class="empty">Nenhum registro ainda.</p></div>
+    </div>
+  </div>
+
+  <div id="page-grafico" class="hidden">
+    <div class="card">
+      <p class="section-title">Gastos mensais</p>
+      <p style="font-size:12px;color:#888;margin-bottom:16px">Transporte público — tarifa estudantil</p>
+      <div id="barChart" class="bar-chart"></div>
+      <p id="chartEmpty" class="empty hidden">Nenhum gasto registrado ainda.</p>
+    </div>
+  </div>
+</div>
+
+<nav class="nav">
+  <button class="nav-btn active" id="nav-home" onclick="setAba('home')"><span class="ni">🏠</span>Início</button>
+  <button class="nav-btn" id="nav-usar" onclick="setAba('usar')"><span class="ni">🚌</span>Usar</button>
+  <button class="nav-btn" id="nav-recarga" onclick="setAba('recarga')"><span class="ni">➕</span>Recarregar</button>
+  <button class="nav-btn" id="nav-historico" onclick="setAba('historico')"><span class="ni">📋</span>Histórico</button>
+  <button class="nav-btn" id="nav-grafico" onclick="setAba('grafico')"><span class="ni">📊</span>Gráfico</button>
+</nav>
+
+<script>
+  const ONIBUS = 2.65, METRO = 2.70;
+  const fmt = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
+  const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR');
+  const hoje = () => new Date().toISOString().slice(0, 10);
+
+  let saldo = 0, hist = [];
+
+  // Carregar dados salvos
+  try {
+    const saved = JSON.parse(localStorage.getItem('bilhete') || '{}');
+    saldo = saved.saldo || 0;
+    hist = saved.hist || [];
+  } catch(e) {}
+
+  const salvar = () => localStorage.setItem('bilhete', JSON.stringify({ saldo, hist }));
+
+  document.getElementById('dataUso').value = hoje();
+  document.getElementById('recData').value = hoje();
+  document.getElementById('p1').textContent = fmt(ONIBUS);
+  document.getElementById('p2').textContent = fmt(METRO);
+  document.getElementById('p3').textContent = fmt(ONIBUS);
+  document.getElementById('p4').textContent = fmt(METRO);
+
+  function flash(txt, ok) {
+    const el = document.getElementById('flash');
+    el.className = 'flash ' + (ok ? 'ok' : 'err');
+    el.textContent = txt;
+    el.classList.remove('hidden');
+    setTimeout(() => el.classList.add('hidden'), 2500);
+  }
+
+  function getCor() {
+    const totRec = hist.filter(h => h.t === 'r').reduce((a, h) => a + h.v, 0);
+    if (!totRec) return { bg:'#f5f5f5', bd:'#ddd', tx:'#111', lb:'#888', st:'Nenhuma recarga ainda' };
+    const p = saldo / totRec;
+    if (p > 0.5) return { bg:'#EAF3DE', bd:'#639922', tx:'#27500A', lb:'#3B6D11', st:'Saldo disponível' };
+    if (p > 0.25) return { bg:'#FAEEDA', bd:'#BA7517', tx:'#633806', lb:'#854F0B', st:'Saldo moderado' };
+    return { bg:'#FCEBEB', bd:'#E24B4A', tx:'#791F1F', lb:'#A32D2D', st:'Saldo baixo' };
+  }
+
+  function atualizar() {
+    const cor = getCor();
+    const card = document.getElementById('saldoCard');
+    card.style.backgroundColor = cor.bg;
+    card.style.borderColor = cor.bd;
+    document.getElementById('saldoStatus').style.color = cor.lb;
+    document.getElementById('saldoStatus').textContent = cor.st;
+    document.getElementById('saldoVal').style.color = cor.tx;
+    document.getElementById('saldoVal').textContent = fmt(saldo);
+    const sv = document.getElementById('saldoViagens');
+    sv.style.color = cor.lb;
+    sv.textContent = saldo > 0 ? '~' + Math.floor(saldo / ONIBUS) + ' viagens de ônibus restantes' : '';
+    document.querySelectorAll('#recBtns a').forEach(a => { a.style.color = cor.tx; a.style.borderColor = cor.bd; a.style.border = '1px solid ' + cor.bd; });
+
+    document.getElementById('warn').classList.toggle('hidden', !(saldo > 0 && saldo < 7));
+
+    const totRec = hist.filter(h => h.t === 'r').reduce((a, h) => a + h.v, 0);
+    const totGasto = hist.filter(h => h.t === 'u').reduce((a, h) => a + h.v, 0);
+    const mes = hoje().slice(0, 7);
+    const vMes = hist.filter(h => h.t === 'u' && h.d.startsWith(mes)).length;
+    document.getElementById('mRec').textContent = fmt(totRec);
+    document.getElementById('mGasto').textContent = fmt(totGasto);
+    document.getElementById('mViagens').textContent = vMes;
+
+    renderHist();
+    renderGrafico();
+    salvar();
+  }
+
+  function renderHist() {
+    const el = document.getElementById('histList');
+    if (!hist.length) { el.innerHTML = '<p class="empty">Nenhum registro ainda.</p>'; return; }
+    el.innerHTML = hist.map(h => {
+      const isR = h.t === 'r';
+      const ic = isR ? '↑' : h.desc === 'Ônibus' ? '🚌' : '🚇';
+      const ibg = isR ? '#EAF3DE' : '#E6F1FB';
+      const vc = isR ? '#3B6D11' : '#A32D2D';
+      return `<div class="hist-item">
+        <div style="display:flex;align-items:center">
+          <div class="hist-icon" style="background:${ibg}">${ic}</div>
+          <div><p style="font-size:14px;font-weight:600;margin:0">${h.desc}</p><p style="font-size:12px;color:#888;margin:0">${fmtDate(h.d)}</p></div>
+        </div>
+        <span style="font-size:14px;font-weight:600;color:${vc}">${isR?'+':'-'}${fmt(h.v)}</span>
+      </div>`;
+    }).join('');
+  }
+
+  function renderGrafico() {
+    const map = {};
+    hist.filter(h => h.t === 'u').forEach(h => {
+      const k = h.d.slice(0,7);
+      map[k] = +((map[k]||0) + h.v).toFixed(2);
+    });
+    const entries = Object.entries(map).sort();
+    const chart = document.getElementById('barChart');
+    const empty = document.getElementById('chartEmpty');
+    if (!entries.length) { chart.innerHTML = ''; chart.classList.add('hidden'); empty.classList.remove('hidden'); return; }
+    chart.classList.remove('hidden'); empty.classList.add('hidden');
+    const max = Math.max(...entries.map(([,v]) => v));
+    chart.innerHTML = entries.map(([k, v]) => {
+      const label = new Date(k+'-01T12:00:00').toLocaleDateString('pt-BR',{month:'short',year:'2-digit'});
+      const h = Math.round((v/max)*100);
+      return `<div class="bar-col"><span class="bar-val">${fmt(v)}</span><div class="bar-fill" style="height:${h}%"></div><span class="bar-label">${label}</span></div>`;
+    }).join('');
+  }
+
+  function recarregar() {
+    const v = parseFloat(document.getElementById('recVal').value);
+    const d = document.getElementById('recData').value || hoje();
+    if (!v || v <= 0) { flash('Digite um valor válido.', false); return; }
+    saldo = +(saldo + v).toFixed(2);
+    hist.unshift({ id: Date.now(), t:'r', v, d, desc:'Recarga' });
+    document.getElementById('recVal').value = '';
+    atualizar();
+    flash(fmt(v) + ' adicionado!', true);
+    setAba('home');
+  }
+
+  function usar(tipo) {
+    const tarifa = tipo === 'o' ? ONIBUS : METRO;
+    const d = document.getElementById('dataUso').value || hoje();
+    if (saldo < tarifa) { flash('Saldo insuficiente!', false); return; }
+    saldo = +(saldo - tarifa).toFixed(2);
+    hist.unshift({ id: Date.now(), t:'u', v: tarifa, d, desc: tipo === 'o' ? 'Ônibus' : 'Metrô/CPTM' });
+    atualizar();
+    flash((tipo === 'o' ? 'Ônibus' : 'Metrô') + ' — ' + fmt(tarifa) + ' descontado.', true);
+  }
+
+  function setAba(aba) {
+    ['home','usar','recarga','historico','grafico'].forEach(a => {
+      document.getElementById('page-'+a).classList.toggle('hidden', a !== aba);
+      document.getElementById('nav-'+a).classList.toggle('active', a === aba);
+    });
+  }
+
+  atualizar();
+</script>
+</body>
+</html>
